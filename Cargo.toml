@@ -1,0 +1,13 @@
+[package]
+name = "mcp-online-search"
+version = "1.0.0"
+edition = "2024"
+
+[dependencies]
+rmcp = { version = "1.2", features = ["server", "transport-io"] }
+async-openai = { version = "0.33", features = ["chat-completion"] }
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1.0", features = ["derive"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+anyhow = "1.0"
