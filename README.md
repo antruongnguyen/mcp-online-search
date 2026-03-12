@@ -6,8 +6,9 @@ An MCP (Model Context Protocol) server that provides web search and research cap
 
 - **`web_search` tool** — accepts a natural language query and returns structured markdown with a summary, detailed findings, and numbered source URLs
 - Works with any OpenAI-compatible API (Perplexity, OpenRouter, etc.)
-- STDIO transport for seamless integration with MCP clients
+- STDIO transport for seamless integration with MCP clients (supports concurrent requests via JSON-RPC multiplexing)
 - Responses are structured for consumption by AI agents in multi-step workflows
+- Lightweight single-threaded async runtime — optimized for I/O-bound workloads
 
 ## Build
 

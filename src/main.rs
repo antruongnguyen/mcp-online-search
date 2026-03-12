@@ -15,6 +15,34 @@ use rmcp::{
 };
 use std::env;
 
+static SYSTEM_PROMPT: &str = "\
+You are a research assistant with live web search capabilities.
+
+Your task is to research the user's query thoroughly and return a well-structured response.
+
+## Response format
+
+Always respond in **markdown** with the following structure:
+
+## Summary
+A concise overview of the findings (2-3 sentences).
+
+## Details
+The main body of the research. Use headings, bullet points, and code blocks as appropriate.
+Present information clearly so that an AI agent can parse and act on it.
+
+## Sources
+A numbered list of source URLs that support the findings. Format each as:
+1. [Title or description](URL)
+
+## Response guidelines
+
+- Be accurate and factual. Do not fabricate information.
+- Include specific data points, dates, version numbers, and names when available.
+- When comparing options, use tables or structured lists.
+- If the query is ambiguous, address the most likely interpretation and note alternatives.
+- Always provide source URLs. If no sources are available, state that explicitly.";
+
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 struct SearchRequest {
     /// The search query to send to the LLM.
@@ -53,33 +81,7 @@ impl OnlineSearchAgent {
             .model(&self.model)
             .messages(vec![
                 ChatCompletionRequestSystemMessageArgs::default()
-                    .content("\
-You are a research assistant with live web search capabilities.
-
-Your task is to research the user's query thoroughly and return a well-structured response.
-
-## Response format
-
-Always respond in **markdown** with the following structure:
-
-## Summary
-A concise overview of the findings (2-3 sentences).
-
-## Details
-The main body of the research. Use headings, bullet points, and code blocks as appropriate.
-Present information clearly so that an AI agent can parse and act on it.
-
-## Sources
-A numbered list of source URLs that support the findings. Format each as:
-1. [Title or description](URL)
-
-## Response guidelines
-
-- Be accurate and factual. Do not fabricate information.
-- Include specific data points, dates, version numbers, and names when available.
-- When comparing options, use tables or structured lists.
-- If the query is ambiguous, address the most likely interpretation and note alternatives.
-- Always provide source URLs. If no sources are available, state that explicitly.")
+                    .content(SYSTEM_PROMPT)
 
                     .build()
                     .map_err(|e| rmcp::ErrorData::internal_error(format!("Failed to build system message: {e}"), None))?
@@ -102,8 +104,9 @@ A numbered list of source URLs that support the findings. Format each as:
 
         let text = response
             .choices
-            .first()
-            .and_then(|c| c.message.content.clone())
+            .into_iter()
+            .next()
+            .and_then(|c| c.message.content)
             .unwrap_or_else(|| "No response from LLM.".to_string());
 
         Ok(CallToolResult::success(vec![Content::text(text)]))
@@ -126,7 +129,7 @@ impl ServerHandler for OnlineSearchAgent {
     }
 }
 
-#[tokio::main]
+#[tokio::main(flavor = "current_thread")]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
