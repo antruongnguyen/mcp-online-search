@@ -2,42 +2,55 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Project Overview
+## Workspace Overview
 
-MCP (Model Context Protocol) server that exposes a `web_search` tool for LLM-powered online research. It connects to any OpenAI-compatible API (default: Perplexity) and returns structured markdown responses with sources. Communicates via STDIO transport — runs as a subprocess.
+Cargo workspace containing multiple MCP (Model Context Protocol) servers built with `rmcp`. All servers use STDIO transport and `current_thread` tokio runtime.
+
+| Member | Tool | External deps |
+|---|---|---|
+| `mcp-online-search` | `web_search` — LLM-powered online research | `async-openai` (OpenAI-compatible API) |
+| `mcp-sequential-thinking` | `sequentialthinking` — chain-of-thought reasoning | None (pure local state) |
 
 ## Build & Development
 
 ```bash
-cargo build              # debug build
-cargo build --release    # release build
-cargo clippy             # lint
-cargo fmt                # format
-cargo test               # run tests (none currently)
+cargo build                              # all members, debug
+cargo build --release                    # all members, release
+cargo build -p mcp-online-search         # single member
+cargo clippy                             # lint all
+cargo fmt                                # format all
+cargo test                               # run tests (none currently)
 ```
 
-## Required Environment Variables
+## Workspace Configuration
 
-- `LLM_API_KEY` — API key (required)
-- `LLM_BASE_URL` — API endpoint (default: `https://api.perplexity.ai`)
-- `LLM_MODEL` — model name (default: `sonar-pro`)
+- `Cargo.toml` at root defines `workspace.package` (version, edition, authors) inherited by members via `version.workspace = true` etc.
+- Release profile: `opt-level = 3`, `lto = true`, `strip = true`.
 
-Logging is controlled via `RUST_LOG` (default: INFO). All logs go to stderr since stdout is the MCP transport channel.
+## Shared Patterns (rmcp)
 
-## Architecture
+All servers follow the same structure:
 
-Single-file binary (`src/main.rs`) with one struct `OnlineSearchAgent` that implements both the MCP server handler and tool routing:
-
-- **`rmcp`** macros (`#[tool_router]`, `#[tool]`, `#[tool_handler]`) generate the MCP tool registration and dispatch. The struct must hold a `ToolRouter<Self>` field populated by `Self::tool_router()`.
-- **`async-openai`** `Client<OpenAIConfig>` handles the LLM API call. Uses the Chat Completions API via `client.chat().create(request)`. In v0.33, types live under `types::chat::` and require the `chat-completion` feature flag.
-- **`schemars`** is re-exported by `rmcp` (v1.2) — no direct dependency needed. Use `rmcp::schemars` for `JsonSchema` derives on tool parameter structs.
-- Server serves over `rmcp::transport::stdio()` and blocks on `service.waiting().await`.
-- Uses `current_thread` tokio runtime — STDIO transport supports concurrent requests via JSON-RPC multiplexing, and async tasks interleave at `.await` points. Multi-threaded runtime is unnecessary since all work is I/O-bound (waiting on LLM API calls).
-- The system prompt is a `static &str` to avoid per-call allocation.
-- Tokio features are minimized to `macros`, `rt`, `io-std` — other crates pull in additional features they need via Cargo feature unification.
-
-## Key Conventions
-
+- **`rmcp`** macros (`#[tool_router]`, `#[tool]`, `#[tool_handler]`) generate MCP tool registration and dispatch. The server struct must hold a `ToolRouter<Self>` field populated by `Self::tool_router()`.
+- **`schemars`** is re-exported by `rmcp` 1.2 — no direct dependency needed. Use `rmcp::schemars` for `JsonSchema` derives.
 - Tool parameter structs derive `serde::Deserialize` and `schemars::JsonSchema`, extracted via `Parameters<T>` wrapper.
-- Tool methods return `Result<CallToolResult, rmcp::ErrorData>`. Use `CallToolResult::success(vec![Content::text(...)])` for responses.
-- The system prompt instructs the LLM to respond in a fixed markdown structure (Summary / Details / Sources) so output is parseable by downstream AI agents.
+- Tool methods return `Result<CallToolResult, rmcp::ErrorData>`. Use `CallToolResult::success(vec![Content::text(...)])`.
+- All servers use `#[tokio::main(flavor = "current_thread")]` — STDIO supports concurrent JSON-RPC requests via multiplexing; async tasks interleave at `.await` points.
+- Logging goes to stderr (`with_writer(std::io::stderr)`) since stdout is the MCP transport channel.
+- Tokio features minimized to `macros`, `rt`, `io-std` — other crates unify additional features via Cargo.
+
+## mcp-online-search specifics
+
+- Uses `async-openai` 0.33 with `chat-completion` feature. Types live under `types::chat::`.
+- `Client<OpenAIConfig>` with configurable base URL for any OpenAI-compatible API.
+- System prompt is a `static &str`. LLM response extracted via `into_iter().next()` (move, not clone).
+- Env vars: `LLM_API_KEY` (required), `LLM_BASE_URL`, `LLM_MODEL`.
+
+## mcp-sequential-thinking specifics
+
+- Reimplements `example/src/sequentialthinking/` (TypeScript) in Rust.
+- Stateful: `Arc<Mutex<ThinkingState>>` holds thought history and branch map.
+- Tool is sync (no async work) — lock held briefly, dropped before JSON serialization.
+- Input moved into history (not cloned); cloned only when storing to a branch.
+- Thought logging uses `eprintln!` with box-drawing characters (not tracing) to match TS `console.error` behavior.
+- Env var: `DISABLE_THOUGHT_LOGGING` to suppress stderr output.

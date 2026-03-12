@@ -1,44 +1,37 @@
-# Online Search Agent
+# MCP Servers
 
-An MCP (Model Context Protocol) server that provides web search and research capabilities through any OpenAI-compatible LLM with internet access, such as [Perplexity](https://www.perplexity.ai/).
+A Rust workspace containing lightweight MCP (Model Context Protocol) servers built with [rmcp](https://github.com/modelcontextprotocol/rust-sdk). All servers use STDIO transport and are optimized for low memory usage.
 
-## Features
+## Servers
 
-- **`web_search` tool** — accepts a natural language query and returns structured markdown with a summary, detailed findings, and numbered source URLs
-- Works with any OpenAI-compatible API (Perplexity, OpenRouter, etc.)
-- STDIO transport for seamless integration with MCP clients (supports concurrent requests via JSON-RPC multiplexing)
-- Responses are structured for consumption by AI agents in multi-step workflows
-- Lightweight single-threaded async runtime — optimized for I/O-bound workloads
+| Server                                              | Description                                                                         |
+|-----------------------------------------------------|-------------------------------------------------------------------------------------|
+| [mcp-online-search](mcp-online-search/)             | Web search and research via any OpenAI-compatible LLM (e.g. Perplexity `sonar-pro`) |
+| [mcp-sequential-thinking](mcp-sequential-thinking/) | Chain-of-thought reasoning with branching and revision support                      |
 
 ## Build
 
 ```bash
-# Format code
-cargo fmt
+# Format all code
+cargo fmt --all
 
-# Install the CLI tool globally (optional)
-cargo install --path .
-
-# Build the binary
+# Build all servers
 cargo build --release
+
+# Build a specific server
+cargo build -p mcp-online-search --release
+cargo build -p mcp-sequential-thinking --release
+
+# Install a specific server
+cargo install --path mcp-online-search
+cargo install --path mcp-sequential-thinking
 ```
 
-The binary is output to `target/release/mcp-online-search`.
+Binaries are output to `target/release/`.
 
-## Configuration
+## Quick Start
 
-| Environment Variable | Required | Default                     | Description                                  |
-|----------------------|----------|-----------------------------|----------------------------------------------|
-| `LLM_API_KEY`        | Yes      | —                           | API key for the LLM provider                 |
-| `LLM_BASE_URL`       | No       | `https://api.perplexity.ai` | Base URL of the OpenAI-compatible API        |
-| `LLM_MODEL`          | No       | `sonar-pro`                 | Model name to use                            |
-| `RUST_LOG`           | No       | `info`                      | Log level (`debug`, `info`, `warn`, `error`) |
-
-## Usage
-
-### Claude Desktop
-
-Add to your `claude_desktop_config.json`:
+Each server runs over STDIO — point your MCP client at the binary:
 
 ```json
 {
@@ -46,70 +39,19 @@ Add to your `claude_desktop_config.json`:
     "online-search": {
       "command": "/path/to/mcp-online-search",
       "env": {
-        "LLM_API_KEY": "pplx-xxxxxxxxxxxx"
-      }
-    }
-  }
-}
-```
-
-### Claude Code
-
-Add to your Claude Code MCP settings:
-
-```json
-{
-  "mcpServers": {
-    "online-search": {
-      "command": "/path/to/mcp-online-search",
-      "env": {
-        "LLM_API_KEY": "pplx-xxxxxxxxxxxx"
-      }
-    }
-  }
-}
-```
-
-### Custom base URL and model
-
-To use a different OpenAI-compatible provider:
-
-```json
-{
-  "mcpServers": {
-    "online-search": {
-      "command": "/path/to/mcp-online-search",
-      "env": {
+        "LLM_BASE_URL": "https://api.perplexity.ai",
         "LLM_API_KEY": "your-api-key",
-        "LLM_BASE_URL": "https://openrouter.ai/api/v1",
-        "LLM_MODEL": "perplexity/sonar-pro"
+        "LLM_MODEL": "sonar-pro"
       }
+    },
+    "sequential-thinking": {
+      "command": "/path/to/mcp-sequential-thinking"
     }
   }
 }
 ```
 
-## Response Format
-
-The `web_search` tool returns markdown with a consistent structure:
-
-```markdown
-## Summary
-A concise overview of the findings.
-
-## Details
-The main body of the research with headings, bullet points, and specifics.
-
-## Sources
-1. [Title](https://example.com)
-2. [Title](https://example.com)
-```
-
-## Tech Stack
-
-- [rmcp](https://github.com/modelcontextprotocol/rust-sdk) — MCP Rust SDK for server implementation
-- [async-openai](https://github.com/64bit/async-openai) — OpenAI-compatible API client
-- [tokio](https://tokio.rs/) — async runtime
+See each server's README for full configuration details.
 
 ## License
 

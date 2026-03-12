@@ -67,10 +67,12 @@ impl OnlineSearchAgent {
         }
     }
 
-    #[tool(description = "Search and research the web using an LLM with online search capabilities. \
+    #[tool(
+        description = "Search and research the web using an LLM with online search capabilities. \
         Accepts a natural language query and returns a structured markdown response synthesized from live web results. \
         The response includes a summary of findings, key details, and a list of source URLs for reference. \
-        Use this tool to gather up-to-date information, verify facts, research topics, or collect sources for further analysis.")]
+        Use this tool to gather up-to-date information, verify facts, research topics, or collect sources for further analysis."
+    )]
     async fn web_search(
         &self,
         Parameters(SearchRequest { query }): Parameters<SearchRequest>,
@@ -82,25 +84,33 @@ impl OnlineSearchAgent {
             .messages(vec![
                 ChatCompletionRequestSystemMessageArgs::default()
                     .content(SYSTEM_PROMPT)
-
                     .build()
-                    .map_err(|e| rmcp::ErrorData::internal_error(format!("Failed to build system message: {e}"), None))?
+                    .map_err(|e| {
+                        rmcp::ErrorData::internal_error(
+                            format!("Failed to build system message: {e}"),
+                            None,
+                        )
+                    })?
                     .into(),
                 ChatCompletionRequestUserMessageArgs::default()
                     .content(query.as_str())
                     .build()
-                    .map_err(|e| rmcp::ErrorData::internal_error(format!("Failed to build user message: {e}"), None))?
+                    .map_err(|e| {
+                        rmcp::ErrorData::internal_error(
+                            format!("Failed to build user message: {e}"),
+                            None,
+                        )
+                    })?
                     .into(),
             ])
             .build()
-            .map_err(|e| rmcp::ErrorData::internal_error(format!("Failed to build request: {e}"), None))?;
+            .map_err(|e| {
+                rmcp::ErrorData::internal_error(format!("Failed to build request: {e}"), None)
+            })?;
 
-        let response = self
-            .client
-            .chat()
-            .create(request)
-            .await
-            .map_err(|e| rmcp::ErrorData::internal_error(format!("LLM request failed: {e}"), None))?;
+        let response = self.client.chat().create(request).await.map_err(|e| {
+            rmcp::ErrorData::internal_error(format!("LLM request failed: {e}"), None)
+        })?;
 
         let text = response
             .choices
